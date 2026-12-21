@@ -13,6 +13,7 @@
 #define STB_IMAGE_IMPLEMENTATION
 #include "stb_image.h"
 
+
 #include <iostream>
 
 
@@ -20,6 +21,7 @@ void framebuffer_size_callback(GLFWwindow* window, int width, int height);
 void processInput(GLFWwindow* window);
 void mouse_callback(GLFWwindow* window, double xpos, double ypos);
 void scroll_callback(GLFWwindow* window, double xoffset, double yoffset);
+unsigned int loadTexture(char const * path);
 
 
 
@@ -117,7 +119,7 @@ int main()
 
     float vertRGBTriangle[] = {
 
-    // Back face           //color             //uv         //normal position
+    // Back face           //color             //uv         //normal position    
     -0.5f, -0.5f, -0.5f,   1.0f, 0.0f, 0.0f,   0.0f, 0.0f,  0.0f,  0.0f, -1.0f,
      0.5f, -0.5f, -0.5f,   0.0f, 1.0f, 0.0f,   1.0f, 0.0f,  0.0f,  0.0f, -1.0f,
      0.5f,  0.5f, -0.5f,   0.0f, 0.0f, 1.0f,   1.0f, 1.0f,  0.0f,  0.0f, -1.0f,
@@ -272,6 +274,9 @@ int main()
     //show how to read the cube normal data
     glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 11 * sizeof(float), (void*)(8 * sizeof(float)));
     glEnableVertexAttribArray(1);
+    //texCoords attrb
+    glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 11 * sizeof(float), (void*)(6 * sizeof(float)));
+    glEnableVertexAttribArray(2);
 
 
 
@@ -304,63 +309,21 @@ int main()
 
     //load and create a texture
     //----------------------------------------
-    unsigned int seriiTexture;
-    glGenTextures(1, &seriiTexture);
-    glBindTexture(GL_TEXTURE_2D, seriiTexture);
+    unsigned int seriiTexture = loadTexture("textures/wood.jpeg");
 
-    //set the texture wrapping/filtering options on the current bound texture obj
 
-    // set the texture wrapping parameters
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);	
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
-    // set texture filtering parameters
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    // load and generate the texture
-    int width, height, nrChannels;
-    unsigned char *data = stbi_load("textures/wood.jpeg", &width, &height, &nrChannels, 0);
-    if (data)
-    {
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, width, height, 0, GL_RGB, GL_UNSIGNED_BYTE, data);
-        glGenerateMipmap(GL_TEXTURE_2D);
-    } else 
-    {
-        std::cout << "FAILED TO LOAD TEXTURE" << std::endl;
-    }
-
-    //freeing texture data
-    stbi_image_free(data);
-
+    // load textures (we now use a utility function to keep the code more organized)
+    // -----------------------------------------------------------------------------
+    unsigned int diffuseMap = loadTexture("textures/container2.png");
+    unsigned int specularMap = loadTexture("textures/container2_specular.png");
 
     //load and create the second texture
     //--------------------------------------
-    unsigned int likeFace;
-    glGenTextures(1, &likeFace);
-    glBindTexture(GL_TEXTURE_2D, likeFace);
+    unsigned int likeFace = loadTexture("textures/octo.jpg");
 
-    //set the texture wrapping/filtering options on the current bound texture obj
+    
 
-    // set the texture wrapping parameters
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);	
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
-    // set texture filtering parameters
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 
-    // load and generate the texture
-    int width1, height1, nrChannels1;
-    unsigned char *likeFaceData = stbi_load("textures/octo.jpg", &width1, &height1, &nrChannels1, 4);
-    if (likeFace)
-    {
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width1, height1, 0, GL_RGBA, GL_UNSIGNED_BYTE, likeFaceData);
-        glGenerateMipmap(GL_TEXTURE_2D);
-    } else
-    {
-        std::cout << "FAILED TO LOAD TEXTURES!" << std::endl;
-    }
-
-    //freeing texture data
-    stbi_image_free(likeFaceData);
 
     // tell opengl for each sampler to which texture unit it belongs to (only has to be done once)
     // -------------------------------------------------------------------------------------------
@@ -369,6 +332,11 @@ int main()
     glUniform1i(glGetUniformLocation(rgbTriangle.ID, "seriiTexture"), 0);
     // or set it via the texture class
     rgbTriangle.setInt("likeFace", 1);
+
+    testCubeShader.use();
+    // each sampler for a texture for the testCube
+    testCubeShader.setInt("material.diffuse", 0);
+    testCubeShader.setInt("material.specular", 1);
 
 
 
@@ -447,7 +415,10 @@ int main()
 
 
 
-        glm::vec3 lightColor(0.0f, 1.0f, 0.0f);
+        glm::vec3 lightColor;
+        lightColor.x = sin(glfwGetTime() * 2.0f);
+        lightColor.y = sin(glfwGetTime() * 0.7f);
+        lightColor.z = sin(glfwGetTime() * 1.3f);
         glm::vec3 objectColor(1.0f, 0.5f, 0.31f);
 
         //glUseProgram(rgbTriangle);
@@ -508,7 +479,7 @@ int main()
 
         //setup the shader unifrom attrb for obj color and light color
         //lightSource.setVec3("objectColor", 1.0f, 0.5f, 0.31f);
-        lightSource.setVec3("lightColor",  1.0f, 1.0f, 1.0f); 
+        lightSource.setVec3("lightColor",  lightColor); 
 
 
         //settigg the uniform for a view
@@ -527,7 +498,7 @@ int main()
         
         //setting the model for the light source
         glm::mat4 lightSourceModel = glm::mat4(1.0f);
-        lightSourceModel = glm::translate(lightSourceModel, movingLightPos);
+        lightSourceModel = glm::translate(lightSourceModel, lightPos);
         lightSourceModel = glm::scale(lightSourceModel, glm::vec3(0.2f));
         lightSource.setMat4("lightSourceModel", lightSourceModel);
 
@@ -537,33 +508,45 @@ int main()
 
         glBindVertexArray(0);
 
+
+
+
+
         // use shader program to render the test cube
         testCubeShader.use();
 
         //setup the shader unifrom attrb for obj color and light color
-        testCubeShader.setVec3("lightPos", movingLightPos);
+        testCubeShader.setVec3("lightPos", lightPos);
         testCubeShader.setVec3("cameraPos", camera.Position);
 
-        glm::vec3 lightColor1;
-        lightColor1.x = sin(glfwGetTime() * 2.0f);
-        lightColor1.y = sin(glfwGetTime() * 0.7f);
-        lightColor1.z = sin(glfwGetTime() * 1.3f);
+        // glm::vec3 lightColor1;
+        // lightColor1.x = sin(glfwGetTime() * 2.0f);
+        // lightColor1.y = sin(glfwGetTime() * 0.7f);
+        // lightColor1.z = sin(glfwGetTime() * 1.3f);
   
-        glm::vec3 diffuseColor = lightColor1  * glm::vec3(0.5f); 
-        glm::vec3 ambientColor = diffuseColor * glm::vec3(0.2f); 
+        // glm::vec3 diffuseColor = lightColor1  * glm::vec3(0.5f); 
+        // glm::vec3 ambientColor = diffuseColor * glm::vec3(0.2f); 
   
-        testCubeShader.setVec3("light.ambient", ambientColor);
-        testCubeShader.setVec3("light.diffuse", diffuseColor);
+        // testCubeShader.setVec3("light.ambient", ambientColor);
+        // testCubeShader.setVec3("light.diffuse", diffuseColor);
 
-
-        // testCubeShader.setVec3("light.ambient",  0.2f, 0.2f, 0.2f);
-        // testCubeShader.setVec3("light.diffuse",  0.5f, 0.5f, 0.5f); // darken diffuse light a bit
+        //LIGHT PROPERTIES
+        testCubeShader.setVec3("light.ambient",  0.2f, 0.2f, 0.2f);
+        testCubeShader.setVec3("light.diffuse",  0.5f, 0.5f, 0.5f); // darken diffuse light a bit
         testCubeShader.setVec3("light.specular", 1.0f, 1.0f, 1.0f); 
 
-        testCubeShader.setVec3("material.ambient", 1.0f, 0.5f, 0.31f);
-        testCubeShader.setVec3("material.diffuse", 1.0f, 0.5f, 0.31f);
-        testCubeShader.setVec3("material.specular", 0.5f, 0.5f, 0.5f);
-        testCubeShader.setFloat("material.shininess", 32.0f);
+        // MATERIAL PROPERTIES
+        // testCubeShader.setVec3("material.ambient", 0.05375f, 0.05f, 0.06625f);
+        // testCubeShader.setVec3("material.diffuse", 0.18275f, 0.17f, 0.22525f);
+        // testCubeShader.setVec3("material.specular", 0.332741f, 0.328634f, 0.346435f);
+        testCubeShader.setFloat("material.shininess", 64.0f);
+
+        // bind diffuse map
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, diffuseMap);
+
+        glActiveTexture(GL_TEXTURE1);
+        glBindTexture(GL_TEXTURE_2D, specularMap);
 
         //settigg the uniform for a view
         testCubeShader.setMat4("view", view);
@@ -664,4 +647,42 @@ void framebuffer_size_callback(GLFWwindow* window, int width, int height)
     // make sure the viewport matches the new window dimensions; note that width and 
     // height will be significantly larger than specified on retina displays.
     glViewport(0, 0, width, height);
+}
+
+
+unsigned int loadTexture(char const * path)
+{
+    unsigned int textureID;
+    glGenTextures(1, &textureID);
+    
+    int width, height, nrComponents;
+    unsigned char *data = stbi_load(path, &width, &height, &nrComponents, 0);
+    if (data)
+    {
+        GLenum format;
+        if (nrComponents == 1)
+            format = GL_RED;
+        else if (nrComponents == 3)
+            format = GL_RGB;
+        else if (nrComponents == 4)
+            format = GL_RGBA;
+
+        glBindTexture(GL_TEXTURE_2D, textureID);
+        glTexImage2D(GL_TEXTURE_2D, 0, format, width, height, 0, format, GL_UNSIGNED_BYTE, data);
+        glGenerateMipmap(GL_TEXTURE_2D);
+
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+
+        stbi_image_free(data);
+    }
+    else
+    {
+        std::cout << "Texture failed to load at path: " << path << std::endl;
+        stbi_image_free(data);
+    }
+
+    return textureID;
 }
