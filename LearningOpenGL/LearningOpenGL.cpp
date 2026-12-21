@@ -57,18 +57,44 @@ int main()
 
 
 
-    // glfw window creation
-    // --------------------
-    GLFWwindow* window = glfwCreateWindow(SCR_WIDTH, SCR_HEIGHT, "LearnOpenGL", NULL, NULL);
-    if (window == NULL)
+// Get primary monitor AFTER GLFW initialization
+    GLFWmonitor* monitor = glfwGetPrimaryMonitor();
+
+    if (monitor == nullptr)
     {
-        std::cout << "Failed to create GLFW window" << std::endl;
+        std::cout << "Failed to get primary monitor" << std::endl;
         glfwTerminate();
         return -1;
     }
+
+    // Get monitor video mode
+    const GLFWvidmode* mode = glfwGetVideoMode(monitor);
+
+    if (mode == nullptr)
+    {
+        std::cout << "Failed to get monitor video mode" << std::endl;
+        glfwTerminate();
+        return -1;
+    }
+
+    // Set window hints based on monitor
+    glfwWindowHint(GLFW_RED_BITS, mode->redBits);
+    glfwWindowHint(GLFW_GREEN_BITS, mode->greenBits);
+    glfwWindowHint(GLFW_BLUE_BITS, mode->blueBits);
+    glfwWindowHint(GLFW_REFRESH_RATE, mode->refreshRate);
+
+    // Create fullscreen window
+    GLFWwindow* window = glfwCreateWindow(
+        mode->width,
+        mode->height,
+        "My Title",
+        monitor,
+        NULL
+    );
+
     glfwMakeContextCurrent(window);
     glfwSetFramebufferSizeCallback(window, framebuffer_size_callback);
-        glfwSetCursorPosCallback(window, mouse_callback);
+    glfwSetCursorPosCallback(window, mouse_callback);
     glfwSetScrollCallback(window, scroll_callback);
 
     // tell GLFW to capture our mouse
