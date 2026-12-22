@@ -39,7 +39,7 @@ float deltaTime = 0.0f;	// Time between current frame and last frame
 float lastFrame = 0.0f; // Time of last frame
 
 // lighting
-glm::vec3 lightPos(1.8f, 1.4f, .0f);
+glm::vec3 lightPos(1.2f, 1.0f, 2.0f);
 
 
 int main()
@@ -132,8 +132,10 @@ int main()
     Shader rgbTriangle("shaders/3.3.shaderSourceRGBTrig.vs", "shaders/3.3.fragmentSourceRGBTrig.fs");
     //craeting shder program for the light source using the shader class
     Shader lightSource("shaders/3.3.shaderSourceLightSource.vs", "shaders/3.3.fragmentSourceLightSource.fs");
-    //creating shader program for the test cube to test light on 
-    Shader testCubeShader("shaders/3.3.shaderSourceTestCube.vs", "shaders/3.3.fragmentSourceTestCube.fs");
+    //creating shader program for the lightning
+    //Shader lightningShader("shaders/3.3.shaderSourceLightning.vs", "shaders/3.3.fragmentSourceLightning.fs");
+    //creating shader program for multiple lights
+    Shader lightningShader("shaders/3.3.shaderSourceMLightning.vs", "shaders/3.3.fragmentSourceMLightning.fs");
 
 //     float vertRGBTriangle[] = {
 //     // positions          // colors           // texture coords
@@ -212,6 +214,28 @@ int main()
     glm::vec3( 1.5f,  0.2f, -1.5f), 
     glm::vec3(-1.3f,  1.0f, -1.5f)  
 };
+
+glm::vec3 testCubePositions[] = {
+        glm::vec3( 0.0f,  0.0f,  0.0f),
+        glm::vec3( 2.0f,  5.0f, -15.0f),
+        glm::vec3(-1.5f, -2.2f, -2.5f),
+        glm::vec3(-3.8f, -2.0f, -12.3f),
+        glm::vec3( 2.4f, -0.4f, -3.5f),
+        glm::vec3(-1.7f,  3.0f, -7.5f),
+        glm::vec3( 1.3f, -2.0f, -2.5f),
+        glm::vec3( 1.5f,  2.0f, -2.5f),
+        glm::vec3( 1.5f,  0.2f, -1.5f),
+        glm::vec3(-1.3f,  1.0f, -1.5f)
+};
+
+    // positions of the point lights
+    glm::vec3 pointLightPositions[] = {
+        glm::vec3( 0.7f,  0.2f,  2.0f),
+        glm::vec3( 2.3f, -3.3f, -4.0f),
+        glm::vec3(-4.0f,  2.0f, -12.0f),
+        glm::vec3( 0.0f,  0.0f, -3.0f)
+    };
+
 
     glm::vec3 trigPosition = glm::vec3(2.0f, 1.0f, -3.0f);
     glm::vec3 testCubePos = glm::vec3(0.8f, 1.0f, 1.2f);
@@ -359,10 +383,10 @@ int main()
     // or set it via the texture class
     rgbTriangle.setInt("likeFace", 1);
 
-    testCubeShader.use();
+    lightningShader.use();
     // each sampler for a texture for the testCube
-    testCubeShader.setInt("material.diffuse", 0);
-    testCubeShader.setInt("material.specular", 1);
+    lightningShader.setInt("material.diffuse", 0);
+    lightningShader.setInt("material.specular", 1);
 
 
 
@@ -407,32 +431,10 @@ int main()
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
 
-        // bind textures on corresponding texture units
-        glActiveTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_2D, seriiTexture);
-        glActiveTexture(GL_TEXTURE1);
-        glBindTexture(GL_TEXTURE_2D, likeFace);
 
-
-        // //create a transformation
-        float timeV = glfwGetTime();
-        float changeV = (timeV) / 2.0f + 0.5f;
-        float changeV2 = sin(timeV) / 2.0f + 0.5f;
-        // glm::mat4 trans = glm::mat4(1.0f);
-        // trans = glm::rotate(trans, -(float)glfwGetTime() ,glm::vec3(0.0, 0.0, 1.0));
-        // trans = glm::scale(trans, glm::vec3(changeV * 10, changeV * 5, 0.5));
-
-
-        // note that we're translating the scene in the reverse direction of where we want to move
-        //view = glm::translate(view, glm::vec3(0.0f, 0.0f, -3.0f));
-
-        //define is the projection matrix
+        //define the projection matrix
         glm::mat4 projection = glm::mat4(1.0f);
         projection = glm::perspective(glm::radians(camera.Zoom), float(SCR_WIDTH) / float(SCR_HEIGHT), 0.01f, 100.0f);
-
-        // //find the location of the uniform coresponding for the transformation
-        // unsigned int transformLoc = glGetUniformLocation(rgbTriangle.ID, "transform");
-        // glUniformMatrix4fv(transformLoc, 1, GL_FALSE, glm::value_ptr(trans));
 
         // camera/view transformation
         //useing a matrix to set up the view camera
@@ -440,132 +442,11 @@ int main()
         view = camera.GetViewMatrix();
 
 
-
-        glm::vec3 lightColor;
-        lightColor.x = sin(glfwGetTime() * 2.0f);
-        lightColor.y = sin(glfwGetTime() * 0.7f);
-        lightColor.z = sin(glfwGetTime() * 1.3f);
-        glm::vec3 objectColor(1.0f, 0.5f, 0.31f);
-
-        //glUseProgram(rgbTriangle);
-        rgbTriangle.use();
-
-        // seting the uniform for a view
-        rgbTriangle.setMat4("view", view);
-        //setting the uniform for the projection
-        rgbTriangle.setMat4("projection", projection);
-
-        glBindVertexArray(RGBTrigVAO);
-        for (unsigned int i = 0; i < 10; i++) {
-             //rotating and setting the model using a matrix for it
-            glm::mat4 model = glm::mat4(1.0f);
-            model = glm::translate(model, cubePositions[i]);
-            float angle = 20.0f * i;
-            model = glm::rotate(model, (float)glfwGetTime() * glm::radians(angle), glm::vec3(changeV, 0.0f, 0.0f));
-            model = glm::scale(model, glm::vec3(changeV2, 1.0f, 1.0f));
-            rgbTriangle.setMat4("model", model);
-
-           glDrawArrays(GL_TRIANGLES, 0, 36);
-        }
-
-        
-        // glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0);
-        glBindVertexArray(0);
-
-
-
-        changingColorTriangle.use();
-
-        // seting the uniform for a view
-        changingColorTriangle.setMat4("view", view);
-        //setting the uniform for the projection
-        changingColorTriangle.setMat4("projection", projection);
-
-        glm::mat4 model1 = glm::mat4(1.0f);
-        model1 = glm::translate(model1, trigPosition);
-        model1 = glm::rotate(model1, (float)glfwGetTime(), glm::vec3(changeV, 0.0f, 0.0f));
-        changingColorTriangle.setMat4("model1", model1);
-
-        float timeValue = glfwGetTime();
-        float greenValue = sin(timeValue) / 2.0f + 0.5f;
-        int vertexColorLocation = glGetUniformLocation(changingColorTriangle.ID, "ourColor");
-        glUniform4f(vertexColorLocation, 0.0f, greenValue, 0.0f, 1.0f);
-
-        float offset = 0.0f;
-        changingColorTriangle.setFloat("xOffset", offset);
-
-
-        glBindVertexArray(ColorChangeTriangleVAO);
-        glDrawArrays(GL_TRIANGLES, 0, 3);
-        glBindVertexArray(0);
-
-
-        //use the shader program for the light object
-        lightSource.use();
-
-        //setup the shader unifrom attrb for obj color and light color
-        //lightSource.setVec3("objectColor", 1.0f, 0.5f, 0.31f);
-        lightSource.setVec3("lightColor",  lightColor); 
-
-
-        //settigg the uniform for a view
-        lightSource.setMat4("view", view);
-        //setting the uniform for the projection
-        lightSource.setMat4("projection", projection);
-
-        float time = glfwGetTime() / 2;
-        float radius = 2.0f;
-
-        glm::vec3 movingLightPos(
-            cos(time) * radius,  // X position
-            cos(time) * radius * 1.5,                // Keep height fixed
-            sin(time) * radius   // Z position
-        );
-        
-        //setting the model for the light source
-        glm::mat4 lightSourceModel = glm::mat4(1.0f);
-        lightSourceModel = glm::translate(lightSourceModel, lightPos);
-        lightSourceModel = glm::scale(lightSourceModel, glm::vec3(0.2f));
-        lightSource.setMat4("lightSourceModel", lightSourceModel);
-
-        //draw the cube
-        glBindVertexArray(LightSourceVAO);
-        glDrawArrays(GL_TRIANGLES, 0, 36);
-
-        glBindVertexArray(0);
-
-
-
-
-
-        // use shader program to render the test cube
-        testCubeShader.use();
-
-        //setup the shader unifrom attrb for obj color and light color
-        testCubeShader.setVec3("lightPos", lightPos);
-        testCubeShader.setVec3("cameraPos", camera.Position);
-
-        // glm::vec3 lightColor1;
-        // lightColor1.x = sin(glfwGetTime() * 2.0f);
-        // lightColor1.y = sin(glfwGetTime() * 0.7f);
-        // lightColor1.z = sin(glfwGetTime() * 1.3f);
-  
-        // glm::vec3 diffuseColor = lightColor1  * glm::vec3(0.5f); 
-        // glm::vec3 ambientColor = diffuseColor * glm::vec3(0.2f); 
-  
-        // testCubeShader.setVec3("light.ambient", ambientColor);
-        // testCubeShader.setVec3("light.diffuse", diffuseColor);
-
-        //LIGHT PROPERTIES
-        testCubeShader.setVec3("light.ambient",  0.2f, 0.2f, 0.2f);
-        testCubeShader.setVec3("light.diffuse",  0.5f, 0.5f, 0.5f); // darken diffuse light a bit
-        testCubeShader.setVec3("light.specular", 1.0f, 1.0f, 1.0f); 
-
-        // MATERIAL PROPERTIES
-        // testCubeShader.setVec3("material.ambient", 0.05375f, 0.05f, 0.06625f);
-        // testCubeShader.setVec3("material.diffuse", 0.18275f, 0.17f, 0.22525f);
-        // testCubeShader.setVec3("material.specular", 0.332741f, 0.328634f, 0.346435f);
-        testCubeShader.setFloat("material.shininess", 64.0f);
+        // bind textures on corresponding texture units
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, seriiTexture);
+        glActiveTexture(GL_TEXTURE1);
+        glBindTexture(GL_TEXTURE_2D, likeFace);
 
         // bind diffuse map
         glActiveTexture(GL_TEXTURE0);
@@ -574,23 +455,187 @@ int main()
         glActiveTexture(GL_TEXTURE1);
         glBindTexture(GL_TEXTURE_2D, specularMap);
 
+
+        //variables to time and change
+        float timeV = glfwGetTime();
+        float changeV = (timeV) / 2.0f + 0.5f;
+        float changeV2 = sin(timeV) / 2.0f + 0.5f;
+
+
+        // be sure to activate shader when setting uniforms/drawing objects
+        lightningShader.use();
+        lightningShader.setVec3("viewPos", camera.Position);
+        lightningShader.setFloat("material.shininess", 32.0f);
+
         //settigg the uniform for a view
-        testCubeShader.setMat4("view", view);
+        lightningShader.setMat4("view", view);
         //setting the uniform for the projection
-        testCubeShader.setMat4("projection", projection);
+        lightningShader.setMat4("projection", projection);
 
-        //setting the model for the light source
-        glm::mat4 testCubeModel = glm::mat4(1.0f);
-        testCubeModel = glm::translate(testCubeModel, testCubePos);
-        testCubeModel = glm::scale(testCubeModel, glm::vec3(0.5f));
-        testCubeShader.setMat4("testCubeModel", testCubeModel);
+        /*
+           Here we set all the uniforms for the 5/6 types of lights we have. We have to set them manually and index 
+           the proper PointLight struct in the array to set each uniform variable. This can be done more code-friendly
+           by defining light types as classes and set their values in there, or by using a more efficient uniform approach
+           by using 'Uniform buffer objects', but that is something we'll discuss in the 'Advanced GLSL' tutorial.
+        */
+        // directional light
+        lightningShader.setVec3("dirLight.direction", -0.2f, -1.0f, -0.3f);
+        lightningShader.setVec3("dirLight.ambient", 0.05f, 0.05f, 0.05f);
+        lightningShader.setVec3("dirLight.diffuse", 0.4f, 0.4f, 0.4f);
+        lightningShader.setVec3("dirLight.specular", 0.5f, 0.5f, 0.5f);
+        // Point lights
+        for (int i = 0; i < 4; i++)
+        {
+            std::string number = std::to_string(i);
+            std::string prefix = "pointLights[" + number + "].";
+
+            lightningShader.setVec3(prefix + "position", pointLightPositions[i]);
+            lightningShader.setVec3(prefix + "ambient", 0.05f, 0.05f, 0.05f);
+            lightningShader.setVec3(prefix + "diffuse", 0.8f, 0.8f, 0.8f);
+            lightningShader.setVec3(prefix + "specular", 1.0f, 1.0f, 1.0f);
+
+            lightningShader.setFloat(prefix + "constant", 1.0f);
+            lightningShader.setFloat(prefix + "linear", 0.09f);
+            lightningShader.setFloat(prefix + "quadratic", 0.032f);
+        }
+        // spotLight
+        lightningShader.setVec3("spotLight.position", camera.Position);
+        lightningShader.setVec3("spotLight.direction", camera.Front);
+        lightningShader.setVec3("spotLight.ambient", 0.0f, 0.0f, 0.0f);
+        lightningShader.setVec3("spotLight.diffuse", 1.0f, 1.0f, 1.0f);
+        lightningShader.setVec3("spotLight.specular", 1.0f, 1.0f, 1.0f);
+        lightningShader.setFloat("spotLight.constant", 1.0f);
+        lightningShader.setFloat("spotLight.linear", 0.09f);
+        lightningShader.setFloat("spotLight.quadratic", 0.032f);
+        lightningShader.setFloat("spotLight.cutOff", glm::cos(glm::radians(12.5f)));
+        lightningShader.setFloat("spotLight.outerCutOff", glm::cos(glm::radians(15.0f)));  
 
 
-        //draw the cube
-        glBindVertexArray(TestCubeVAO);
-        glDrawArrays(GL_TRIANGLES, 0, 36);
+
+
+// //setting up the cube that rotates
+// //----------------------------------------------------------------------------
+//         //glUseProgram(rgbTriangle);
+//         rgbTriangle.use();
+//         // seting the uniform for a view
+//         rgbTriangle.setMat4("view", view);
+//         //setting the uniform for the projection
+//         rgbTriangle.setMat4("projection", projection);
+
+//         glBindVertexArray(RGBTrigVAO);
+//         for (unsigned int i = 0; i < 10; i++) {
+//              //rotating and setting the model using a matrix for it
+//             glm::mat4 model = glm::mat4(1.0f);
+//             model = glm::translate(model, cubePositions[i]);
+//             float angle = 20.0f * i;
+//             model = glm::rotate(model, (float)glfwGetTime() * glm::radians(angle), glm::vec3(changeV, 0.0f, 0.0f));
+//             model = glm::scale(model, glm::vec3(changeV2, 1.0f, 1.0f));
+//             rgbTriangle.setMat4("model", model);
+
+//            //glDrawArrays(GL_TRIANGLES, 0, 36);
+//         }
+
+        
+//         // glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0);
+//         glBindVertexArray(0);
+
+
+// //setting up the changingcolorTrigangles
+// //----------------------------------------------------------------------------
+//         changingColorTriangle.use();
+
+//         // seting the uniform for a view
+//         changingColorTriangle.setMat4("view", view);
+//         //setting the uniform for the projection
+//         changingColorTriangle.setMat4("projection", projection);
+
+//         glm::mat4 model1 = glm::mat4(1.0f);
+//         model1 = glm::translate(model1, trigPosition);
+//         model1 = glm::rotate(model1, (float)glfwGetTime(), glm::vec3(changeV, 0.0f, 0.0f));
+//         changingColorTriangle.setMat4("model1", model1);
+
+//         float timeValue = glfwGetTime();
+//         float greenValue = sin(timeValue) / 2.0f + 0.5f;
+//         int vertexColorLocation = glGetUniformLocation(changingColorTriangle.ID, "ourColor");
+//         glUniform4f(vertexColorLocation, 0.0f, greenValue, 0.0f, 1.0f);
+
+//         float offset = 0.0f;
+//         changingColorTriangle.setFloat("xOffset", offset);
+
+
+//         glBindVertexArray(ColorChangeTriangleVAO);
+//         glDrawArrays(GL_TRIANGLES, 0, 3);
+//         glBindVertexArray(0);
+
+
+
+//setting up the cube to test light on
+//----------------------------------------------------------------------------
+        // use shader program to render the test cube
+        lightningShader.use();
+
+        glBindVertexArray(TestCubeVAO); 
+        for(unsigned int i = 0; i < 10; i++)
+        {
+            //setting the model for the light source
+            glm::mat4 testCubeModel = glm::mat4(1.0f);
+            testCubeModel = glm::translate(testCubeModel, testCubePositions[i]);
+            float angle = 20.0f * i;
+            testCubeModel = glm::rotate(testCubeModel, glm::radians(angle), glm::vec3(1.0f, 0.3f, 0.5f));
+            testCubeModel = glm::scale(testCubeModel, glm::vec3(0.4f));
+            lightningShader.setMat4("model", testCubeModel); 
+
+            //draw the cube
+            glDrawArrays(GL_TRIANGLES, 0, 36);
+
+        }
 
         glBindVertexArray(0);
+
+
+//setting up the lightsource object
+//----------------------------------------------------------------------------
+        //use the shader program for the light object
+        lightSource.use();
+
+
+        glm::vec3 lightColor(1.0f, 1.0f, 1.0f);
+
+        //setup the shader unifrom attrb for obj color and light color
+        lightSource.setVec3("objectColor", 1.0f, 0.5f, 0.31f);
+        lightSource.setVec3("lightColor",  lightColor); 
+
+        //settigg the uniform for a view
+        lightSource.setMat4("view", view);
+        //setting the uniform for the projection
+        lightSource.setMat4("projection", projection);
+
+    
+        //varieble to sue to make the lightsource move around
+        // float time = glfwGetTime() / 2;
+        // float radius = 2.0f;
+
+        // glm::vec3 movingLightPos(
+        //     cos(time) * radius,  // X position
+        //     cos(time) * radius * 1.5,                // Keep height fixed
+        //     sin(time) * radius   // Z position
+        // );
+        
+        glBindVertexArray(LightSourceVAO);
+        for(unsigned int i = 0; i < 4; i++)
+        {
+        //setting the model for the light source
+            glm::mat4 lightSourceModel = glm::mat4(1.0f);
+            lightSourceModel = glm::translate(lightSourceModel, pointLightPositions[i]);
+            lightSourceModel = glm::scale(lightSourceModel, glm::vec3(0.2f));
+            lightSource.setMat4("lightSourceModel", lightSourceModel);
+
+            //draw the cube
+            glDrawArrays(GL_TRIANGLES, 0, 36);
+        }
+        glBindVertexArray(0);
+
+
 
 
 
