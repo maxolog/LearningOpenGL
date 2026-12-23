@@ -13,6 +13,9 @@
 #define STB_IMAGE_IMPLEMENTATION
 #include "stb_image.h"
 
+#include <assimp/Importer.hpp>
+#include <assimp/scene.h>
+#include <assimp/postprocess.h>
 
 #include <iostream>
 
@@ -79,15 +82,15 @@ int main()
 
     // Set window hints based on monitor
     glfwWindowHint(GLFW_RED_BITS, mode->redBits);
-    glfwWindowHint(GLFW_GREEN_BITS, mode->greenBits);
-    glfwWindowHint(GLFW_BLUE_BITS, mode->blueBits);
+    glfwWindowHint(GLFW_GREEN_BITS, mode->blueBits);
+    glfwWindowHint(GLFW_BLUE_BITS, mode->greenBits);
     glfwWindowHint(GLFW_REFRESH_RATE, mode->refreshRate);
 
     // Create fullscreen window
     GLFWwindow* window = glfwCreateWindow(
         mode->width,
         mode->height,
-        "My Title",
+        "Something",
         monitor,
         NULL
     );
